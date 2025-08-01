@@ -4,12 +4,10 @@ const cors = require('cors');
 const bodyParser = require('body-parser');
 
 const app = express();
-const PORT = 5000;
 
 // MongoDB Atlas connection
 const MONGODB_URI = 'mongodb+srv://bindu9618:Hima%402003@cluster0.onyjrkd.mongodb.net/restaurant?retryWrites=true&w=majority';
 
-// Connect to MongoDB
 mongoose.connect(MONGODB_URI, {
   useNewUrlParser: true,
   useUnifiedTopology: true,
@@ -70,7 +68,10 @@ const Order = mongoose.model('Order', orderSchema);
 const Booking = mongoose.model('Booking', bookingSchema);
 
 // MIDDLEWARE
-app.use(cors({ origin: 'http://localhost:3000', methods: ['GET', 'POST'] }));
+app.use(cors({
+  origin: ['http://localhost:3000', 'https://andhra-spice-restaurant-c4ra.vercel.app'],
+  methods: ['GET', 'POST']
+}));
 app.use(bodyParser.json());
 
 // BOOKING ENDPOINTS
@@ -134,11 +135,11 @@ app.post('/api/orders', async (req, res) => {
   }
 });
 
-// DEBUG route (to quickly see saved orders)
+// DEBUG route
 app.get('/api/debug-orders', async (req, res) => {
   const orders = await Order.find().sort({ orderDate: -1 });
   res.json(orders);
 });
 
-// START SERVER
-app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+// Export app for Vercel
+module.exports = app;
