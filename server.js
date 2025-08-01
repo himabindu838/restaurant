@@ -24,7 +24,6 @@ mongoose.connect(MONGODB_URI, {
   process.exit(1);
 });
 
-// DB connection events
 mongoose.connection.on('connected', () => {
   console.log(`MongoDB connected: ${mongoose.connection.host}/${mongoose.connection.name}`);
 });
@@ -37,7 +36,7 @@ const orderSchema = new mongoose.Schema({
   customerDetails: {
     name: { type: String, required: true },
     phone: { type: String, required: true },
-    email: { type: String, required: true },
+    email: String,
     address: { type: String, required: true },
     landmark: String,
     city: { type: String, required: true },
@@ -71,31 +70,20 @@ const Order = mongoose.model('Order', orderSchema);
 const Booking = mongoose.model('Booking', bookingSchema);
 
 // MIDDLEWARE
-app.use(cors({
-  origin: 'http://localhost:3000',
-  methods: ['GET', 'POST']
-}));
+app.use(cors({ origin: 'http://localhost:3000', methods: ['GET', 'POST'] }));
 app.use(bodyParser.json());
 
 // BOOKING ENDPOINTS
 app.post('/api/bookings', async (req, res) => {
   try {
-    console.log("Incoming booking data:", req.body);
-
-    // Ensure date is a proper Date object
     const bookingData = {
       ...req.body,
       date: new Date(req.body.date + "T00:00:00Z"),
       guests: Number(req.body.guests)
     };
 
-    // Debug log each field
-    Object.entries(bookingData).forEach(([k, v]) => console.log(`${k}: ${v} (${typeof v})`));
-
     const booking = new Booking(bookingData);
     await booking.save();
-
-    console.log('Booking saved to MongoDB:', booking._id);
 
     res.status(201).json({
       success: true,
@@ -104,27 +92,16 @@ app.post('/api/bookings', async (req, res) => {
     });
   } catch (error) {
     console.error('Booking save error:', error);
-    res.status(500).json({
-      success: false,
-      error: error.message
-    });
+    res.status(500).json({ success: false, error: error.message });
   }
 });
 
 app.get('/api/bookings', async (req, res) => {
   try {
     const bookings = await Booking.find().sort({ date: 1 });
-    res.json({
-      success: true,
-      count: bookings.length,
-      data: bookings
-    });
+    res.json({ success: true, count: bookings.length, data: bookings });
   } catch (error) {
-    console.error('Booking fetch error:', error);
-    res.status(500).json({
-      success: false,
-      error: error.message
-    });
+    res.status(500).json({ success: false, error: error.message });
   }
 });
 
@@ -133,23 +110,35 @@ app.post('/api/orders', async (req, res) => {
   try {
     const order = new Order(req.body);
     const savedOrder = await order.save();
-    console.log('Order saved to MongoDB:', savedOrder._id);
+
+    console.log("Saved Order:", savedOrder);
 
     res.status(201).json({
       success: true,
-      orderId: savedOrder._id,
-      totalAmount: savedOrder.totalAmount
+      message: 'Order placed successfully',
+      data: {
+        orderId: savedOrder._id,
+        customerName: savedOrder.customerDetails?.name || '',
+        totalAmount: savedOrder.totalAmount,
+        orderDate: savedOrder.orderDate
+      }
     });
   } catch (error) {
     console.error('Order save error:', error);
     res.status(500).json({
       success: false,
-      error: error.message
+      message: 'Failed to place order',
+      error: error.message,
+      data: null
     });
   }
 });
 
-// START SERVER
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+// DEBUG route (to quickly see saved orders)
+app.get('/api/debug-orders', async (req, res) => {
+  const orders = await Order.find().sort({ orderDate: -1 });
+  res.json(orders);
 });
+
+// START SERVER
+app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
